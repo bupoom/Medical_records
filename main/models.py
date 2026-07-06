@@ -25,10 +25,10 @@ class User(models.Model):
     role = models.CharField(max_length=64, choices=get_role())
 
     class Meta:
-        ordering = ['username']
+        ordering = ['first_name', 'last_name']
 
     def __str__(self):
-        return self.username
+        return "(" + self.username + ") " + self.first_name + " " + self.last_name
 
 class Patient(models.Model):
     id = models.CharField(max_length=64, primary_key=True,)
@@ -38,6 +38,12 @@ class Patient(models.Model):
     gender = models.CharField(max_length=6, choices=get_gender())
     allergies = models.CharField(max_length=255)
 
+    class Meta:
+        ordering = ['first_name', 'last_name']
+
+    def __str__(self):
+        return self.first_name + " " + self.last_name
+
 class MedicalRecord(models.Model):
     patient = models.ForeignKey(Patient, on_delete=models.CASCADE)
     date = models.DateField()
@@ -45,3 +51,9 @@ class MedicalRecord(models.Model):
     diagnosis = models.TextField()
     treatment = models.TextField()
     notes = models.TextField()
+
+    class Meta:
+        ordering = ['date']
+
+    def __str__(self):
+        return self.patient.first_name + " " + self.patient.last_name + " (" + self.date.strftime("%Y-%m-%d") + ")"
