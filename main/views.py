@@ -1,6 +1,8 @@
 from django.shortcuts import render
-from django.http import JsonResponse
+from django.http import JsonResponse, Http404, Http409
+
 from .models import User
+
 
 # Create your views here.
 
@@ -18,7 +20,7 @@ def get_user(request,username):
         try:
             user = User.objects.get(username=username)
             if user is None:    
-                return JsonResponse({'error': 'User not found'}, status=404)
+                raise Http404("User not found")
 
             user_data = {
                 'username': user.username,
@@ -28,15 +30,15 @@ def get_user(request,username):
             } 
 
         except Exception as e:
-            return JsonResponse({'error': str(e)}, status=500)
+            return JsonResponse({'Unknown Error': str(e)}, status=500)
         return JsonResponse(user_data)
 
 def create_user(request):
     if request.method == 'POST':
-        data = request.POST
         try: 
+            data = request.POST
             if User.objects.filter(username=data['username']).exists():
-                return JsonResponse({'error': 'Username already exists'}, status=409)
+                raise Http409('Username already exists')
             user = User.objects.create(
                 username = data['username'],
                 first_name = data['first_name'],
@@ -45,7 +47,7 @@ def create_user(request):
                 role = data['role'],
             )
         except Exception as e:
-            return JsonResponse({'Unknown Error': str(e)}, status=400)
+            return JsonResponse({'Unknown Error': str(e)}, status=500)
         return JsonResponse(user.values(), safe=False)
 
 def delete_user(request, username):
@@ -53,10 +55,10 @@ def delete_user(request, username):
         try: 
             user = User.objects.filter(username=username)
             if not user.exists():
-                return JsonResponse({'error': 'User not found'}, status=404)
+                raise Http404('User not found')
             user.delete()
         except Exception as e:
-            return JsonResponse({'error': str(e)}, status=400)
+            return JsonResponse({'Unknown Error': str(e)}, status=500)
         return JsonResponse({'success': 'User deleted successfully'}, safe=False)
 
 # DEFINE PATIENT API FUNCTION VIEWS ---
