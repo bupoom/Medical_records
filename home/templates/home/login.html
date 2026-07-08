@@ -1,0 +1,23 @@
+<form action="{% url 'login' %}" method="post">
+    {% csrf_token %}
+    <fieldset>
+        <legend><h2>Login</h2></legend>
+
+        {% if error_message %}
+            <p style="color: red;" required><strong>{{ error_message }}</strong></p>
+        {% endif %}
+
+        <div>
+            <label for="username">Username:</label><br>
+            <input type="text" name="username" id="username" required>
+        </div><br>
+
+        <div>
+            <label for="password">Password:</label><br>
+            <input type="password" name="password" id="password" required>
+        </div><br>
+    </fieldset>
+    
+    <br>
+    <button type="submit">Login</button>
+</form>

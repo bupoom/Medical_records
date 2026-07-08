@@ -1,0 +1,47 @@
+<form action="{% url 'create_user' %}" method="post">
+    {% csrf_token %}
+    <fieldset>
+        <legend><h2>Create New User Section</h2></legend>
+
+        {% if error_message %}
+            <p style="color: red;"><strong>{{ error_message }}</strong></p>
+        {% endif %}
+
+        <div>
+            <label for="username">Username:</label><br>
+            <input type="text" name="username" id="username" required>
+        </div><br>
+
+        <div>
+            <label for="first_name">First Name:</label><br>
+            <input type="text" name="first_name" id="first_name" required>
+        </div><br>
+
+        <div>
+            <label for="last_name">Last Name:</label><br>
+            <input type="text" name="last_name" id="last_name" required>
+        </div><br>
+
+        <div>
+            <label for="password">Password:</label><br>
+            <input type="password" name="password" id="password" required>
+        </div><br>
+
+        <div>
+            <label for="role">Role:</label><br>
+            <select name="role" id="role" required>
+                <option value="" disabled selected>-- Select Role --</option>
+                <option value="admin">Admin</option>
+                <option value="doctor">Doctor</option>
+                <option value="nurse">Nurse</option>
+                <option value="pharmacist">Pharmacist</option>
+                <option value="technician">Technician</option>
+                <option value="clerk">Clerk</option>
+            </select>
+        </div><br>
+
+    </fieldset>
+    
+    <br>
+    <button type="submit">Create</button>
+</form>
