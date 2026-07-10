@@ -1,11 +1,8 @@
-<form action="{% url 'login' %}" method="post">
-    {% csrf_token %}
+<form id="loginForm">
     <fieldset>
         <legend><h2>Login</h2></legend>
 
-        {% if error_message %}
-            <p style="color: red;" required><strong>{{ error_message }}</strong></p>
-        {% endif %}
+        <p id="error_message" style="color: red; display: none;"><strong></strong></p>
 
         <div>
             <label for="username">Username:</label><br>
@@ -21,3 +18,36 @@
     <br>
     <button type="submit">Login</button>
 </form>
+
+<script>
+document.getElementById('loginForm').addEventListener('submit', function(e) {
+    e.preventDefault(); // Prevent traditional form submission
+    
+    const formData = new FormData(this);
+    const errorMessageElement = document.getElementById('error_message');
+    
+    fetch("/api/login/", {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}'
+        }
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.json().then(err => { throw new Error(err.error || 'Login failed') });
+        }
+        return response.json();
+    })
+    .then(data => {
+        localStorage.setItem('session_token', data.token);
+        localStorage.setItem('username', data.username);
+        
+        window.location.href = '/'; 
+    })
+    .catch(error => {
+        errorMessageElement.style.display = 'block';
+        errorMessageElement.innerText = error.message;
+    });
+});
+</script>

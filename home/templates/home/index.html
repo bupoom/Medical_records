@@ -1,3 +1,27 @@
-<div>
-    Hello World
+<div id="user-info" style="display: none;">
+    <h2>Welcome, <span id="display-username"></span>!</h2>
+    <p>Your session token is stored securely in your browser's local storage.</p>
+    <button onclick="logout()">Logout</button>
 </div>
+
+<script>
+    // 1. Check if user is logged in by looking for the session token in local storage
+    const token = localStorage.getItem('session_token');
+    const username = localStorage.getItem('username');
+
+    if (!token) {
+        // If there's no token, redirect to the login page
+        window.location.href = '/login/';
+    } else {
+        // If there is a token, display the user info
+        document.getElementById('user-info').style.display = 'block';
+        document.getElementById('display-username').innerText = username;
+    }
+
+    // 2. Logout function to clear the session
+    function logout() {
+        localStorage.removeItem('session_token');
+        localStorage.removeItem('username');
+        window.location.href = '/login/';
+    }
+</script>

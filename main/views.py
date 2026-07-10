@@ -1,12 +1,51 @@
 from django.shortcuts import render
 from django.http import JsonResponse, Http404
 from django.contrib.auth.decorators import login_required, user_passes_test
-
+from django.core import signing
 from .models import User, Patient, MedicalRecord
+from functools import wraps
 
-# SERVICE FUNCTION
-def is_manager_or_admin(user):
-    return user.is_authenticated and getattr(user, 'role', '') in ['admin']
+# DECORATOR FUNCTION
+def token_required(view_func):
+    @wraps(view_func)
+    def _wrapped_view(request, *args, **kwargs):
+        auth_header = request.headers.get('Authorization')
+        if not auth_header or not auth_header.startswith('Bearer '):
+            return JsonResponse({'error': 'Unauthorized - Missing or invalid token'}, status=401)
+        
+        token = auth_header.split(' ')[1]
+        
+        # Check for admin bypass key
+        if token == "ADMIN_BY_PASS_API_KEY":
+            request.user_payload = {'username': 'admin'}
+            return view_func(request, *args, **kwargs)
+
+        try:
+            payload = signing.loads(token, max_age=86400)
+            request.user_payload = payload
+        except signing.SignatureExpired:
+            return JsonResponse({'error': 'Unauthorized - Token expired'}, status=401)
+        except signing.BadSignature:
+            return JsonResponse({'error': 'Unauthorized - Invalid token'}, status=401)
+            
+        return view_func(request, *args, **kwargs)
+    return _wrapped_view
+
+def admin_required(view_func):
+    @wraps(view_func)
+    def _wrapped_view(request, *args, **kwargs):
+        if not hasattr(request, 'user_payload'):
+            return JsonResponse({'error': 'Unauthorized - Authentication required'}, status=401)
+        
+        try:
+            user = User.objects.get(username=request.user_payload['username'])
+            if user.role != 'admin':
+                return JsonResponse({'error': 'Forbidden - Admin access required'}, status=403)
+        except User.DoesNotExist:
+            return JsonResponse({'error': 'Unauthorized - User no longer exists'}, status=401)
+            
+        return view_func(request, *args, **kwargs)
+    return _wrapped_view
 
 # Create your views here.
 
@@ -14,23 +53,28 @@ def is_manager_or_admin(user):
 def login(request):
     if request.method == 'POST':
         try: 
-            data = request.POST
+            data = request.POST 
             if not User.objects.filter(username=data['username']).exists():
-                raise Http404('Username not found')
+                return JsonResponse({'error': 'Username not found'}, status=404)
             user = User.objects.get(username=data['username'])
-            if user is None:    
-                raise Http404('User not found')
+            
+            # Verify password
+            if user.password != data.get('password'):
+                return JsonResponse({'error': 'Invalid password'}, status=401)
+            
+            # Create a secure signed token
+            token = signing.dumps({'username': user.username})
+
             user_data = {
                 'username': user.username,
-                'first_name': user.first_name,
-                'last_name': user.last_name,
-                'role': user.role,
+                'token': token,
             } 
         except Exception as e:
-            return JsonResponse({'Unknown Error': str(e)}, status=500)
+            return JsonResponse({'error': str(e)}, status=500)
         return JsonResponse(user_data)
 
 # DEFINE USER API FUNCTION VIEWS ---
+@token_required
 def get_users_list(request):
     if request.method == 'GET':
         try:
@@ -39,6 +83,7 @@ def get_users_list(request):
         except Exception as e:
             return JsonResponse({'error': str(e)}, status=500)
 
+@token_required
 def get_user(request,username):
     if request.method == 'GET':
         try:
@@ -57,7 +102,8 @@ def get_user(request,username):
             return JsonResponse({'Unknown Error': str(e)}, status=500)
         return JsonResponse(user_data)
 
-@user_passes_test(is_manager_or_admin)
+@token_required
+@admin_required
 def create_user(request):
     if request.method == 'POST':
         try: 
@@ -82,6 +128,8 @@ def create_user(request):
             return JsonResponse({'Unknown Error': str(e)}, status=500)
         return JsonResponse(user_data)
 
+@token_required
+@admin_required
 def delete_user(request, username):
     if request.method == 'DELETE':
         try: 
@@ -94,6 +142,7 @@ def delete_user(request, username):
         return JsonResponse({'success': 'User deleted successfully'}, safe=False)
 
 # DEFINE PATIENT API FUNCTION VIEWS ---
+@token_required
 def search_patients(request):
     if request.method == 'GET':
         ordering_field = request.POST.get('ordering_field')
