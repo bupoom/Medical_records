@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}Patients · Medical Record{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Patients</h1>
+        <p class="text-muted">Search, edit, or remove patient records.</p>
+    </div>
+    <a href="{% url 'home:patient_create' %}" class="btn btn-primary">+ Add Patient</a>
+</div>
+
+<p id="error_message" class="alert alert-error hidden"></p>
+
+<div class="search-bar">
+    <input type="search" id="search-input" placeholder="Search by name or patient ID&hellip;">
+    <button id="search-btn" class="btn btn-secondary">Search</button>
+</div>
+
+<div class="card" style="padding: 0;">
+    <table>
+        <thead>
+            <tr>
+                <th>First Name</th>
+                <th>Last Name</th>
+                <th>Date of Birth</th>
+                <th>Gender</th>
+                <th>Allergies</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody id="patients-body"></tbody>
+    </table>
+    <p id="empty-state" class="empty-state hidden">No patients found.</p>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+if (requireAuth()) {
+    const tbody = document.getElementById('patients-body');
+    const emptyState = document.getElementById('empty-state');
+    const errorEl = document.getElementById('error_message');
+
+    function renderRow(patient) {
+        const tr = document.createElement('tr');
+
+        const cell = (text) => {
+            const td = document.createElement('td');
+            td.textContent = text;
+            return td;
+        };
+
+        tr.appendChild(cell(patient.first_name));
+        tr.appendChild(cell(patient.last_name));
+        tr.appendChild(cell(patient.date_of_birth || ''));
+        tr.appendChild(cell(patient.gender));
+        tr.appendChild(cell(patient.allergies || '—'));
+
+        const actionsTd = document.createElement('td');
+        renderActions(actionsTd, patient);
+        tr.appendChild(actionsTd);
+        return tr;
+    }
+
+    function renderActions(actionsTd, patient) {
+        actionsTd.innerHTML = '';
+
+        const viewLink = document.createElement('a');
+        viewLink.href = `/patients/${encodeURIComponent(patient.id)}/`;
+        viewLink.textContent = 'View';
+        viewLink.className = 'btn btn-sm btn-primary';
+        viewLink.style.marginRight = '8px';
+        actionsTd.appendChild(viewLink);
+
+        const editLink = document.createElement('a');
+        editLink.href = `/patients/${encodeURIComponent(patient.id)}/edit/`;
+        editLink.textContent = 'Edit';
+        editLink.className = 'btn btn-sm btn-secondary';
+        actionsTd.appendChild(editLink);
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.textContent = 'Delete';
+        deleteBtn.type = 'button';
+        deleteBtn.className = 'btn btn-sm btn-danger';
+        deleteBtn.style.marginLeft = '8px';
+        deleteBtn.addEventListener('click', () => renderConfirm(actionsTd, patient));
+        actionsTd.appendChild(deleteBtn);
+    }
+
+    // Renders an inline "Delete? Yes/No" prompt in place of the Edit/Delete
+    // pair. Deliberately not using window.confirm(): Chrome (and other
+    // browsers) silently auto-suppress repeated confirm()/alert() dialogs on
+    // a page, at which point confirm() just returns false with no dialog
+    // shown at all -- which looks exactly like the Delete button "not doing
+    // anything".
+    function renderConfirm(actionsTd, patient) {
+        actionsTd.innerHTML = '';
+
+        const label = document.createElement('span');
+        label.textContent = 'Delete? ';
+        label.className = 'text-muted';
+        label.style.marginRight = '6px';
+        actionsTd.appendChild(label);
+
+        const yesBtn = document.createElement('button');
+        yesBtn.type = 'button';
+        yesBtn.textContent = 'Yes';
+        yesBtn.className = 'btn btn-sm btn-danger';
+        yesBtn.addEventListener('click', () => deletePatient(patient.id));
+        actionsTd.appendChild(yesBtn);
+
+        const noBtn = document.createElement('button');
+        noBtn.type = 'button';
+        noBtn.textContent = 'No';
+        noBtn.className = 'btn btn-sm btn-secondary';
+        noBtn.style.marginLeft = '6px';
+        noBtn.addEventListener('click', () => renderActions(actionsTd, patient));
+        actionsTd.appendChild(noBtn);
+    }
+
+    function loadPatients(searchValue) {
+        errorEl.classList.add('hidden');
+        const url = searchValue
+            ? `/api/patients/?search_value=${encodeURIComponent(searchValue)}`
+            : '/api/patients/';
+
+        apiJson(url)
+            .then((patients) => {
+                tbody.innerHTML = '';
+                emptyState.classList.toggle('hidden', patients.length > 0);
+                patients.forEach((p) => tbody.appendChild(renderRow(p)));
+            })
+            .catch((error) => {
+                errorEl.textContent = error.message;
+                errorEl.classList.remove('hidden');
+            });
+    }
+
+    function deletePatient(id) {
+        apiJson(`/api/patients/delete/${encodeURIComponent(id)}/`, { method: 'DELETE' })
+            .then(() => loadPatients(document.getElementById('search-input').value.trim()))
+            .catch((error) => {
+                errorEl.textContent = error.message;
+                errorEl.classList.remove('hidden');
+            });
+    }
+
+    document.getElementById('search-btn').addEventListener('click', () => {
+        loadPatients(document.getElementById('search-input').value.trim());
+    });
+    document.getElementById('search-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            loadPatients(document.getElementById('search-input').value.trim());
+        }
+    });
+
+    loadPatients('');
+}
+</script>
+{% endblock %}

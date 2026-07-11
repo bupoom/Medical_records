@@ -1,34 +1,39 @@
-<form action="{% url 'create_user' %}" method="post">
-    {% csrf_token %}
-    <fieldset>
-        <legend><h2>Create New User Section</h2></legend>
+{% extends "base.html" %}
+{% block title %}Create User · Medical Record{% endblock %}
 
-        {% if error_message %}
-            <p style="color: red;"><strong>{{ error_message }}</strong></p>
-        {% endif %}
+{% block content %}
+<div class="card" style="max-width: 480px; margin: 0 auto;">
+    <h2>Create New User</h2>
+    <p class="text-muted" style="margin-top: -6px;">Add a new staff account. Admins only.</p>
 
-        <div>
-            <label for="username">Username:</label><br>
+    <p id="error_message" class="alert alert-error hidden"></p>
+    <p id="success_message" class="alert alert-success hidden"></p>
+
+    <form id="createUserForm">
+        <div class="form-group">
+            <label for="username">Username</label>
             <input type="text" name="username" id="username" required>
-        </div><br>
+        </div>
 
-        <div>
-            <label for="first_name">First Name:</label><br>
-            <input type="text" name="first_name" id="first_name" required>
-        </div><br>
+        <div class="form-row">
+            <div class="form-group">
+                <label for="first_name">First Name</label>
+                <input type="text" name="first_name" id="first_name" required>
+            </div>
 
-        <div>
-            <label for="last_name">Last Name:</label><br>
-            <input type="text" name="last_name" id="last_name" required>
-        </div><br>
+            <div class="form-group">
+                <label for="last_name">Last Name</label>
+                <input type="text" name="last_name" id="last_name" required>
+            </div>
+        </div>
 
-        <div>
-            <label for="password">Password:</label><br>
+        <div class="form-group">
+            <label for="password">Password</label>
             <input type="password" name="password" id="password" required>
-        </div><br>
+        </div>
 
-        <div>
-            <label for="role">Role:</label><br>
+        <div class="form-group">
+            <label for="role">Role</label>
             <select name="role" id="role" required>
                 <option value="" disabled selected>-- Select Role --</option>
                 <option value="admin">Admin</option>
@@ -38,10 +43,41 @@
                 <option value="technician">Technician</option>
                 <option value="clerk">Clerk</option>
             </select>
-        </div><br>
+        </div>
 
-    </fieldset>
-    
-    <br>
-    <button type="submit">Create</button>
-</form>
+        <button type="submit" class="btn btn-primary">Create User</button>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+if (requireAdmin()) {
+    document.getElementById('createUserForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+
+        const form = this;
+        const errorEl = document.getElementById('error_message');
+        const successEl = document.getElementById('success_message');
+        errorEl.classList.add('hidden');
+        successEl.classList.add('hidden');
+
+        apiFetch('/api/users/create/', {
+            method: 'POST',
+            body: new FormData(form),
+        })
+        .then(response => response.json().then(body => ({ ok: response.ok, body })))
+        .then(({ ok, body }) => {
+            if (!ok) throw new Error(body.error || 'Failed to create user');
+            successEl.textContent = `User "${body.username}" created successfully.`;
+            successEl.classList.remove('hidden');
+            form.reset();
+        })
+        .catch(error => {
+            errorEl.textContent = error.message;
+            errorEl.classList.remove('hidden');
+        });
+    });
+}
+</script>
+{% endblock %}

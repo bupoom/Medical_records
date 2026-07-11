@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}Patient Detail · Medical Record{% endblock %}
+
+{% block content %}
+<div id="patient-meta" data-patient-id="{{ patient_id }}"></div>
+
+<div class="page-header">
+    <div>
+        <h1 id="patient-name">Patient Detail</h1>
+        <p class="text-muted" id="patient-info">Loading...</p>
+    </div>
+    <a href="{% url 'home:patients' %}" class="btn btn-secondary">Back to Patients</a>
+</div>
+
+<p id="error_message" class="alert alert-error hidden"></p>
+
+<div class="card" style="margin-bottom: 2rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <h2 style="margin: 0;">Medical Records</h2>
+        <button id="add-record-btn" class="btn btn-primary">+ Add Record</button>
+    </div>
+
+    <div id="record-form-container" class="hidden" style="background: var(--bg-alt); padding: 1.5rem; border-radius: 8px; margin-bottom: 1.5rem; border: 1px solid var(--border-color);">
+        <h3 style="margin-top: 0;">New Medical Record</h3>
+        <form id="record-form">
+            <div class="form-group">
+                <label for="date">Date</label>
+                <input type="date" id="date" required>
+            </div>
+            <div class="form-group">
+                <label for="symptoms">Symptoms</label>
+                <input type="text" id="symptoms" required>
+            </div>
+            <div class="form-group">
+                <label for="diagnosis">Diagnosis</label>
+                <textarea id="diagnosis" rows="3" required></textarea>
+            </div>
+            <div class="form-group">
+                <label for="treatment">Treatment</label>
+                <textarea id="treatment" rows="3" required></textarea>
+            </div>
+            <div class="form-group">
+                <label for="notes">Notes</label>
+                <textarea id="notes" rows="3" required></textarea>
+            </div>
+            <div class="actions" style="margin-top: 1rem;">
+                <button type="submit" class="btn btn-primary">Save Record</button>
+                <button type="button" id="cancel-record-btn" class="btn btn-secondary">Cancel</button>
+            </div>
+        </form>
+    </div>
+
+    <table id="records-table">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Symptoms</th>
+                <th>Diagnosis</th>
+                <th>Treatment</th>
+                <th>Notes</th>
+            </tr>
+        </thead>
+        <tbody id="records-body"></tbody>
+    </table>
+    <p id="empty-state" class="empty-state hidden">No medical records found for this patient.</p>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+if (requireAuth()) {
+    const patientId = document.getElementById('patient-meta').dataset.patientId;
+    const errorEl = document.getElementById('error_message');
+    const tbody = document.getElementById('records-body');
+    const emptyState = document.getElementById('empty-state');
+    const formContainer = document.getElementById('record-form-container');
+    const addRecordBtn = document.getElementById('add-record-btn');
+    const cancelRecordBtn = document.getElementById('cancel-record-btn');
+    const recordForm = document.getElementById('record-form');
+
+    // Load patient info
+    apiJson(`/api/patients/${encodeURIComponent(patientId)}/`)
+        .then((patient) => {
+            document.getElementById('patient-name').textContent = `${patient.first_name} ${patient.last_name}`;
+            document.getElementById('patient-info').textContent = `ID: ${patient.id} | Gender: ${patient.gender} | DOB: ${patient.date_of_birth || 'N/A'} | Allergies: ${patient.allergies || 'None'}`;
+        })
+        .catch((error) => {
+            errorEl.textContent = "Failed to load patient: " + error.message;
+            errorEl.classList.remove('hidden');
+        });
+
+    // Render single record row
+    function renderRow(record) {
+        const tr = document.createElement('tr');
+        const cell = (text) => {
+            const td = document.createElement('td');
+            td.textContent = text || '';
+            return td;
+        };
+        tr.appendChild(cell(record.date));
+        tr.appendChild(cell(record.symptoms));
+        tr.appendChild(cell(record.diagnosis));
+        tr.appendChild(cell(record.treatment));
+        tr.appendChild(cell(record.notes));
+        return tr;
+    }
+
+    // Load records
+    function loadRecords() {
+        apiJson(`/api/patients/${encodeURIComponent(patientId)}/records/`)
+            .then((records) => {
+                tbody.innerHTML = '';
+                emptyState.classList.toggle('hidden', records.length > 0);
+                document.getElementById('records-table').classList.toggle('hidden', records.length === 0);
+                records.forEach((r) => tbody.appendChild(renderRow(r)));
+            })
+            .catch((error) => {
+                errorEl.textContent = "Failed to load records: " + error.message;
+                errorEl.classList.remove('hidden');
+            });
+    }
+
+    // Toggle form
+    addRecordBtn.addEventListener('click', () => {
+        formContainer.classList.remove('hidden');
+        addRecordBtn.classList.add('hidden');
+    });
+
+    cancelRecordBtn.addEventListener('click', () => {
+        formContainer.classList.add('hidden');
+        addRecordBtn.classList.remove('hidden');
+        recordForm.reset();
+    });
+
+    // Handle form submission
+    recordForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        errorEl.classList.add('hidden');
+
+        const payload = {
+            date: document.getElementById('date').value,
+            symptoms: document.getElementById('symptoms').value,
+            diagnosis: document.getElementById('diagnosis').value,
+            treatment: document.getElementById('treatment').value,
+            notes: document.getElementById('notes').value,
+        };
+
+        apiJson(`/api/patients/${encodeURIComponent(patientId)}/records/create/`, {
+            method: 'POST',
+            body: JSON.stringify(payload),
+        })
+        .then(() => {
+            formContainer.classList.add('hidden');
+            addRecordBtn.classList.remove('hidden');
+            recordForm.reset();
+            loadRecords();
+        })
+        .catch((error) => {
+            errorEl.textContent = error.message;
+            errorEl.classList.remove('hidden');
+        });
+    });
+
+    // Initial load
+    loadRecords();
+    
+    // Set date input to today by default
+    document.getElementById('date').valueAsDate = new Date();
+}
+</script>
+{% endblock %}

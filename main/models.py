@@ -1,4 +1,5 @@
 from django.db import models
+from django.contrib.auth.hashers import make_password, check_password as check_password_hash
 
 def get_role():
     return [
@@ -30,13 +31,20 @@ class User(models.Model):
     def __str__(self):
         return "(" + self.username + ") " + self.first_name + " " + self.last_name
 
+    def set_password(self, raw_password):
+        self.password = make_password(raw_password)
+
+    def check_password(self, raw_password):
+        return check_password_hash(raw_password, self.password)
+
 class Patient(models.Model):
     id = models.CharField(max_length=64, primary_key=True,)
     first_name = models.CharField(max_length=255)
     last_name = models.CharField(max_length=255)
     date_of_birth = models.DateField()
     gender = models.CharField(max_length=6, choices=get_gender())
-    allergies = models.CharField(max_length=255)
+    allergies = models.CharField(max_length=255, blank=True, default='')
+    in_charge = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='patients')
 
     class Meta:
         ordering = ['first_name', 'last_name']

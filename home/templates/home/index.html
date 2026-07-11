@@ -1,27 +1,94 @@
-<div id="user-info" style="display: none;">
-    <h2>Welcome, <span id="display-username"></span>!</h2>
-    <p>Your session token is stored securely in your browser's local storage.</p>
-    <button onclick="logout()">Logout</button>
+{% extends "base.html" %}
+{% block title %}Home · Medical Record{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <h1>Welcome back, <span id="hero-username"></span></h1>
+    <p>Here's a quick look at your medical record system.</p>
+    <div class="stat-row">
+        <div class="stat">
+            <div class="stat-value" id="stat-patients">&mdash;</div>
+            <div class="stat-label">Total patients</div>
+        </div>
+        <div class="stat">
+            <div class="stat-value" id="stat-role">&mdash;</div>
+            <div class="stat-label">Your role</div>
+        </div>
+    </div>
+</section>
+
+<div class="card-grid">
+    <a class="link-card" href="{% url 'home:patients' %}">
+        <h3>Manage Patients</h3>
+        <p>Search, add, edit, and remove patient records.</p>
+    </a>
+    <a class="link-card nav-admin-only" href="{% url 'home:create_user' %}">
+        <h3>Create User</h3>
+        <p>Add a new staff account (admin only).</p>
+    </a>
 </div>
 
+<div id="my-patients-section" class="hidden" style="margin-top: 2rem;">
+    <h2>My Patients</h2>
+    <div class="card" style="padding: 0;">
+        <table>
+            <thead>
+                <tr>
+                    <th>First Name</th>
+                    <th>Last Name</th>
+                    <th>Date of Birth</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody id="my-patients-body"></tbody>
+        </table>
+        <p id="my-patients-empty" class="empty-state hidden">You have no assigned patients.</p>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
 <script>
-    // 1. Check if user is logged in by looking for the session token in local storage
-    const token = localStorage.getItem('session_token');
-    const username = localStorage.getItem('username');
+    if (requireAuth()) {
+        const role = getRole();
+        const username = getUsername();
+        document.getElementById('hero-username').textContent = username;
+        document.getElementById('stat-role').textContent = role;
 
-    if (!token) {
-        // If there's no token, redirect to the login page
-        window.location.href = '/login/';
-    } else {
-        // If there is a token, display the user info
-        document.getElementById('user-info').style.display = 'block';
-        document.getElementById('display-username').innerText = username;
-    }
+        apiJson('/api/patients/')
+            .then((patients) => {
+                document.getElementById('stat-patients').textContent = patients.length;
+            })
+            .catch(() => {
+                document.getElementById('stat-patients').textContent = '?';
+            });
+            
+        if (role === 'doctor' || role === 'nurse') {
+            document.getElementById('my-patients-section').classList.remove('hidden');
+            apiJson(`/api/patients/?in_charge=${encodeURIComponent(username)}`)
+                .then(patients => {
+                    const tbody = document.getElementById('my-patients-body');
+                    const empty = document.getElementById('my-patients-empty');
+                    if (patients.length === 0) {
+                        empty.classList.remove('hidden');
+                    } else {
+                        patients.forEach(p => {
+                            const tr = document.createElement('tr');
+                            tr.innerHTML = `
+                                <td>${p.first_name}</td>
+                                <td>${p.last_name}</td>
+                                <td>${p.date_of_birth || ''}</td>
+                                <td style="text-align: right;">
+                                    <a href="/patients/${encodeURIComponent(p.id)}/" class="btn btn-sm btn-primary">View</a>
+                                </td>
+                            `;
+                            tbody.appendChild(tr);
+                        });
+                    }
+                });
+        }
 
-    // 2. Logout function to clear the session
-    function logout() {
-        localStorage.removeItem('session_token');
-        localStorage.removeItem('username');
-        window.location.href = '/login/';
     }
 </script>
+{% endblock %}

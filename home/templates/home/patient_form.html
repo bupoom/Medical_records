@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}{% if mode == "edit" %}Edit Patient{% else %}Add Patient{% endif %} · Medical Record{% endblock %}
+
+{% block content %}
+<div id="form-meta" data-mode="{{ mode }}" data-patient-id="{{ patient_id|default:'' }}"></div>
+
+<div class="card" style="max-width: 560px; margin: 0 auto;">
+    <h2 id="form-title">{% if mode == "edit" %}Edit Patient{% else %}Add Patient{% endif %}</h2>
+
+    <p id="error_message" class="alert alert-error hidden"></p>
+
+    <form id="patientForm">
+        <div class="form-group">
+            <label for="id">Patient ID</label>
+            <input type="text" name="id" id="id" required>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="first_name">First Name</label>
+                <input type="text" name="first_name" id="first_name" required>
+            </div>
+            <div class="form-group">
+                <label for="last_name">Last Name</label>
+                <input type="text" name="last_name" id="last_name" required>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="date_of_birth">Date of Birth</label>
+                <input type="date" name="date_of_birth" id="date_of_birth" required>
+            </div>
+            <div class="form-group">
+                <label for="gender">Gender</label>
+                <select name="gender" id="gender" required>
+                    <option value="" disabled selected>-- Select --</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="allergies">Allergies</label>
+                <input type="text" name="allergies" id="allergies" placeholder="None">
+            </div>
+            <div class="form-group">
+                <label for="in_charge">In Charge (Doctor/Nurse)</label>
+                <select name="in_charge" id="in_charge">
+                    <option value="">-- None --</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="actions">
+            <button type="submit" class="btn btn-primary" id="submit-btn">Save</button>
+            <a href="{% url 'home:patients' %}" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+if (requireAuth()) {
+    const meta = document.getElementById('form-meta').dataset;
+    const isEdit = meta.mode === 'edit';
+    const errorEl = document.getElementById('error_message');
+    const idField = document.getElementById('id');
+
+    let patientInCharge = null;
+    
+    if (isEdit) {
+        idField.readOnly = true;
+        apiJson(`/api/patients/${encodeURIComponent(meta.patientId)}/`)
+            .then((patient) => {
+                idField.value = patient.id;
+                document.getElementById('first_name').value = patient.first_name;
+                document.getElementById('last_name').value = patient.last_name;
+                document.getElementById('date_of_birth').value = patient.date_of_birth;
+                document.getElementById('gender').value = patient.gender;
+                document.getElementById('allergies').value = patient.allergies || '';
+                patientInCharge = patient.in_charge || '';
+                
+                const select = document.getElementById('in_charge');
+                if (select.options.length > 1) {
+                    select.value = patientInCharge;
+                }
+            })
+            .catch((error) => {
+                errorEl.textContent = error.message;
+                errorEl.classList.remove('hidden');
+            });
+    }
+
+    // Fetch users for in_charge dropdown
+    apiJson('/api/users/')
+        .then((users) => {
+            const select = document.getElementById('in_charge');
+            users.filter(u => u.role === 'doctor' || u.role === 'nurse').forEach(u => {
+                const opt = document.createElement('option');
+                opt.value = u.username;
+                opt.textContent = `${u.first_name} ${u.last_name} (${u.role})`;
+                select.appendChild(opt);
+            });
+            
+            if (isEdit) {
+                if (patientInCharge !== null) {
+                    select.value = patientInCharge;
+                }
+            } else {
+                const role = getRole();
+                if (role === 'doctor' || role === 'nurse') {
+                    select.value = getUsername();
+                }
+            }
+        })
+        .catch(console.error);
+
+    document.getElementById('patientForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        errorEl.classList.add('hidden');
+
+        const payload = {
+            first_name: document.getElementById('first_name').value,
+            last_name: document.getElementById('last_name').value,
+            date_of_birth: document.getElementById('date_of_birth').value,
+            gender: document.getElementById('gender').value,
+            allergies: document.getElementById('allergies').value,
+            in_charge: document.getElementById('in_charge').value,
+        };
+
+        const request = isEdit
+            ? apiJson(`/api/patients/update/${encodeURIComponent(meta.patientId)}/`, {
+                  method: 'PUT',
+                  body: JSON.stringify(payload),
+              })
+            : apiJson('/api/patients/create/', {
+                  method: 'POST',
+                  body: JSON.stringify(Object.assign({ id: idField.value }, payload)),
+              });
+
+        request
+            .then(() => {
+                window.location.href = "{% url 'home:patients' %}";
+            })
+            .catch((error) => {
+                errorEl.textContent = error.message;
+                errorEl.classList.remove('hidden');
+            });
+    });
+}
+</script>
+{% endblock %}
