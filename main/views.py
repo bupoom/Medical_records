@@ -4,6 +4,7 @@ from django.core import signing
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 from functools import wraps
 
@@ -95,6 +96,7 @@ def validation_error_response(exc):
 
 # LOGIN API ---
 
+@csrf_exempt
 @require_http_methods(['POST'])
 def login(request):
     data = request.POST
@@ -137,6 +139,7 @@ def get_user(request, username):
     return JsonResponse(user_to_dict(user))
 
 
+@csrf_exempt
 @token_required
 @admin_required
 @require_http_methods(['POST'])
@@ -167,6 +170,7 @@ def create_user(request):
     return JsonResponse(user_to_dict(user), status=201)
 
 
+@csrf_exempt
 @token_required
 @admin_required
 @require_http_methods(['DELETE'])
@@ -216,6 +220,7 @@ def get_patient(request, id):
     return JsonResponse(patient_to_dict(patient))
 
 
+@csrf_exempt
 @token_required
 @require_http_methods(['POST'])
 def create_patient(request):
@@ -258,6 +263,7 @@ def create_patient(request):
     return JsonResponse(patient_to_dict(patient), status=201)
 
 
+@csrf_exempt
 @token_required
 @require_http_methods(['PUT'])
 def update_patient(request, id):
@@ -293,6 +299,7 @@ def update_patient(request, id):
     return JsonResponse(patient_to_dict(patient))
 
 
+@csrf_exempt
 @token_required
 @require_http_methods(['DELETE'])
 def delete_patient(request, id):
@@ -315,6 +322,7 @@ def get_patient_records(request, patient_id):
     return JsonResponse([medical_record_to_dict(r) for r in records], safe=False)
 
 
+@csrf_exempt
 @token_required
 @require_http_methods(['POST'])
 def create_patient_record(request, patient_id):
