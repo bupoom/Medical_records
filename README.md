@@ -1,39 +1,80 @@
-# ML-Projects
- 
-Small machine learning and AI projects, written from scratch to understand how they work inside.
- 
-| Project | What it is | File |
-|---|---|---|
-| Spam Email Classifier | Sorts emails into spam and not spam using Naive Bayes, written by hand | [`emails_classifier.py`](emails_classifier.py) |
-| Tic-Tac-Toe Bot | A bot that plays Tic-Tac-Toe using the Minimax algorithm | [`minimax_python.ipynb`](minimax_python.ipynb) |
- 
-## Spam Email Classifier
- 
-No ready-made ML library is used. The classifier counts how often each word appears in spam and in normal emails, then works out how likely a new message is to be spam.
- 
-Ideas used in the code: splitting text into words, Naive Bayes, Laplace smoothing (so unseen words do not break the math), and working in logs to avoid tiny numbers.
- 
-**How to run**
- 
+# Medical Records
+
+A simple web app for keeping patient information and treatment history. Built with **Django** as a learning project.
+
+> **Fake data only.** This project is for learning. It is not ready for real patient data, and this repo is public, so never put real information in it.
+
+<!-- Add screenshots here, e.g. ![Patient list](docs/screenshot-patients.png) -->
+
+## What it does
+
+- **Login** with a username and password (passwords are hashed before they are stored)
+- **User management** with roles: admin, doctor, nurse, pharmacist, technician, clerk
+- **Patient management**: add, view, edit and delete patients (name, date of birth, gender, allergies, person in charge)
+- **Treatment records** for each patient (date, symptoms, diagnosis, treatment, notes)
+
+## Data model
+
+| Table | What it stores |
+|---|---|
+| `User` | People who use the system (username, name, password, role) |
+| `Patient` | Patients (ID, name, date of birth, gender, allergies, person in charge) |
+| `MedicalRecord` | One treatment visit for one patient |
+
+One patient can have many records, and one user can look after many patients.
+
+## Run it locally
+
+You need Python 3 (3.10 or newer is a safe choice).
+
 ```bash
-pip install pandas
-python emails_classifier.py
+# 1) Create a virtual environment and install Django
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install django
+
+# 2) Create the database (SQLite)
+python manage.py migrate
+
+# 3) Create the first user (role: admin)
+python manage.py shell
 ```
- 
-You need a file named `email.csv` in the same folder, with two columns: `text` (the email content) and `label` (`spam` or `ham`).
- 
-> The data file is not included in this repo. Use any public spam/ham email dataset, for example from [Kaggle](https://www.kaggle.com/datasets?search=spam+email).
- 
-## Tic-Tac-Toe Bot (Minimax)
- 
-A notebook that builds a 3x3 Tic-Tac-Toe game step by step: a bot that picks random moves, playing against a human, bot against bot, and the Minimax algorithm, which looks ahead at every possible move to pick the best one.
- 
-Open it in Colab and run it, with nothing to install:
- 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/bupoom/ML-Projects/blob/main/minimax_python.ipynb)
- 
-## Learn more
- 
-- [Naive Bayes (scikit-learn guide)](https://scikit-learn.org/stable/modules/naive_bayes.html)
-- [Minimax (Wikipedia)](https://en.wikipedia.org/wiki/Minimax)
- 
+
+Inside the shell:
+
+```python
+from main.models import User
+u = User(username="admin", first_name="Admin", last_name="Test", role="admin")
+u.set_password("choose-your-own-password")
+u.save()
+exit()
+```
+
+Then start the server and open <http://127.0.0.1:8000/login/>:
+
+```bash
+python manage.py runserver
+```
+
+> To open the site from another device on your network, add that machine's IP to `ALLOWED_HOSTS` in `medical_record/settings.py`.
+
+## Project layout
+
+```
+medical_record/   project settings and root URLs
+main/             data models and logic for users, patients and records
+home/             web pages (templates)
+templates/        base template (base.html)
+static/           CSS and JavaScript
+docs/slides.html  slides explaining how this project follows Django MVT
+```
+
+For a walkthrough of how the project is organized, open [`docs/slides.html`](docs/slides.html).
+
+## Before using this for anything real
+
+- Move `SECRET_KEY` out of the code and read it from an environment variable
+- Turn off `DEBUG` when deploying
+- Add a `requirements.txt` so others can install the same packages
+
+Further reading: [Django deployment checklist](https://docs.djangoproject.com/en/stable/howto/deployment/checklist/)
